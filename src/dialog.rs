@@ -53,11 +53,19 @@ async fn has(cmd: &str) -> bool {
 		.unwrap_or(false)
 }
 
+/// No alert sound. The message box otherwise plays one through libcanberra, and when the
+/// audio stream can't start, canberra blocks for 30 s ("IO error"), keeping the
+/// window on screen long after Close/OK. An unknown driver makes canberra fail at once.
+fn silent(c: &mut Command) {
+	c.env("CANBERRA_DRIVER", "none");
+}
+
 /// Show the dialog (non-blocking for the caller: run inside a spawned task).
 /// If the newest message carries a link, the dialog offers to open it.
 pub async fn show(title: String, text: String, link: Option<String>) {
 	let ok = if has("kdialog").await {
 		let mut c = Command::new("kdialog");
+		silent(&mut c);
 		c.args(["--title", &title]);
 		match &link {
 			Some(_) => c.args(["--yes-label", "Open link", "--no-label", "Close", "--yesno", &text]),
@@ -66,6 +74,7 @@ pub async fn show(title: String, text: String, link: Option<String>) {
 		c.status().await
 	} else if has("zenity").await {
 		let mut c = Command::new("zenity");
+		silent(&mut c);
 		c.args(["--no-markup", "--width=480", "--title", &title, "--text", &text]);
 		match &link {
 			Some(_) => c.args(["--question", "--ok-label=Open link", "--cancel-label=Close"]),
