@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "OpenNotifier: OpenDeck action that shows ntfy notifications on a key"
 license = "MIT"
+repository = "https://github.com/b-kannadath/OpenNotifier"
 
 [dependencies]
 openaction = "2.8"

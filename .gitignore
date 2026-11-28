@@ -1,3 +1,4 @@
 /target
 /dist
 /com.bijun.opennotifier.sdPlugin/opennotifier-linux
+/handoff*.txt
