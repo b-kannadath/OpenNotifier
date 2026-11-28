@@ -25,7 +25,7 @@ fn path() -> Option<PathBuf> {
 	let base = std::env::var_os("XDG_DATA_HOME")
 		.map(PathBuf::from)
 		.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
-	Some(base.join("com.bijun.ntfy").join("state.json"))
+	Some(base.join("com.bijun.opennotifier").join("state.json"))
 }
 
 impl Store {

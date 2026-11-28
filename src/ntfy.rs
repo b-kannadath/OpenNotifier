@@ -155,7 +155,7 @@ pub enum Event {
 
 pub fn client() -> reqwest::Client {
 	reqwest::Client::builder()
-		.user_agent(concat!("opendeck-ntfy/", env!("CARGO_PKG_VERSION")))
+		.user_agent(concat!("opennotifier/", env!("CARGO_PKG_VERSION")))
 		.connect_timeout(Duration::from_secs(15))
 		// ntfy sends a keepalive every ~45 s, so silence this long means a dead link.
 		.read_timeout(Duration::from_secs(120))
@@ -262,9 +262,9 @@ pub async fn check_access(client: &reqwest::Client, ch: &ChannelConfig) -> Resul
 pub async fn publish_test(client: &reqwest::Client, ch: &ChannelConfig) -> Result<(), String> {
 	let (server, topic) = ch.endpoint().ok_or("invalid topic name")?;
 	let resp = request(client, ch, reqwest::Method::POST, &format!("{server}/{topic}"))
-		.header("Title", "OpenDeck test")
+		.header("Title", "OpenNotifier test")
 		.header("Tags", "bell")
-		.body("Test notification from the OpenDeck ntfy plugin")
+		.body("Test notification from OpenNotifier")
 		.send()
 		.await
 		.map_err(|e| format!("cannot reach server: {e}"))?;
@@ -370,7 +370,7 @@ mod live {
 		})
 		.await
 		.expect("message within 15s");
-		assert_eq!(got.title, "OpenDeck test");
+		assert_eq!(got.title, "OpenNotifier test");
 		task.abort();
 	}
 }

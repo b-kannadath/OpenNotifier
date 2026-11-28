@@ -15,7 +15,7 @@ use tokio::task::JoinHandle;
 
 use ntfy::{ChannelConfig, ChannelStatus, Event, Notification};
 
-const ACTION_UUID: &str = "com.bijun.ntfy.notifications";
+const ACTION_UUID: &str = "com.bijun.opennotifier.notifications";
 const LONG_PRESS: Duration = Duration::from_millis(600);
 const MAX_UNREAD: usize = 100;
 const MAX_HISTORY: usize = 20;
@@ -229,20 +229,20 @@ fn open_dialog(ctx: &str, unread: Vec<Notification>) {
 			}
 			h
 		};
-		(hist, heading, "ntfy".to_string())
+		(hist, heading, "OpenNotifier".to_string())
 	} else {
 		let n = unread.len();
-		(unread, String::new(), format!("ntfy: {n} new notification{}", if n == 1 { "" } else { "s" }))
+		(unread, String::new(), format!("OpenNotifier: {n} new notification{}", if n == 1 { "" } else { "s" }))
 	};
 	let text = dialog::body(&msgs, now(), &heading);
 	let link = msgs.first().and_then(|m| m.link()).map(str::to_string).filter(|_| !heading.starts_with("No "));
 	tokio::spawn(dialog::show(title, text, link));
 }
 
-struct NtfyAction;
+struct NotifierAction;
 
 #[async_trait]
-impl Action for NtfyAction {
+impl Action for NotifierAction {
 	const UUID: ActionUuid = ACTION_UUID;
 	type Settings = Settings;
 
@@ -361,6 +361,6 @@ async fn main() -> OpenActionResult<()> {
 			}
 		}
 	});
-	register_action(NtfyAction).await;
+	register_action(NotifierAction).await;
 	run(std::env::args().collect()).await
 }

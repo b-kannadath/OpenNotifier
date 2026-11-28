@@ -1,8 +1,8 @@
 [package]
-name = "opendeck-ntfy"
+name = "opennotifier"
 version = "0.1.0"
 edition = "2024"
-description = "OpenDeck action: show ntfy.sh notifications on a key"
+description = "OpenNotifier: OpenDeck action that shows ntfy notifications on a key"
 license = "MIT"
 
 [dependencies]

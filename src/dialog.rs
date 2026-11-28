@@ -73,7 +73,7 @@ pub async fn show(title: String, text: String, link: Option<String>) {
 		};
 		c.status().await
 	} else {
-		let r = Command::new("notify-send").args(["-a", "ntfy", &title, &text]).status().await;
+		let r = Command::new("notify-send").args(["-a", "OpenNotifier", &title, &text]).status().await;
 		if let Err(e) = &r {
 			log::error!("no kdialog, zenity or notify-send available: {e}");
 		}

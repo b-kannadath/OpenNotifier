@@ -3,8 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 cargo build --release
-ID=com.bijun.ntfy.sdPlugin
-cp target/release/opendeck-ntfy "$ID/opendeck-ntfy-linux"
+ID=com.bijun.opennotifier.sdPlugin
+cp target/release/opennotifier "$ID/opennotifier-linux"
 mkdir -p dist && rm -f "dist/$ID.zip" && zip -qr "dist/$ID.zip" "$ID"
 echo "dist/$ID.zip"
 if [ "$1" = install ]; then
