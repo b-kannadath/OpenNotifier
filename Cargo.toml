@@ -1,0 +1,21 @@
+[package]
+name = "opendeck-ntfy"
+version = "0.1.0"
+edition = "2024"
+description = "OpenDeck action: show ntfy.sh notifications on a key"
+license = "MIT"
+
+[dependencies]
+openaction = "2.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+log = "0.4"
+env_logger = "0.11"
+
+[profile.release]
+strip = true
+lto = true

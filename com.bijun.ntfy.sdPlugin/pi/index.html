@@ -1,0 +1,171 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ntfy Notifications</title>
+<style>
+  :root { color-scheme: dark; --bg:#2d2d2d; --field:#3d3d3d; --line:#4a4a4a; --text:#e6e6e6; --dim:#9aa0a6; --ok:#3fb68b; --bad:#e5484d; --warn:#f5a623; --accent:#4d8ef7; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px 12px 16px; background:var(--bg); color:var(--text); font:13px/1.4 system-ui, sans-serif; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:14px 0 6px; }
+  .channel { border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:8px; }
+  .row { display:flex; gap:8px; align-items:center; margin:4px 0; flex-wrap:wrap; }
+  .row label { width:76px; color:var(--dim); flex:none; }
+  .row input, .row select { flex:1; min-width:120px; }
+  input, select { background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 6px; font:inherit; }
+  button { background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--dim); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .status { font-size:12px; color:var(--dim); }
+  .status.connected { color:var(--ok); } .status.error { color:var(--bad); } .status.connecting { color:var(--warn); }
+  .result { font-size:12px; margin-left:4px; }
+  .result.ok { color:var(--ok); } .result.bad { color:var(--bad); }
+  .actions { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .hint { color:var(--dim); font-size:12px; }
+  .dirty { color:var(--warn); font-size:12px; }
+  .check { display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+  <h2>Channels</h2>
+  <div id="channels"></div>
+  <button id="add">+ Add channel</button>
+
+  <h2>Key</h2>
+  <div class="row"><label for="press">On press</label>
+    <select id="press">
+      <option value="dialog">Show message dialog and clear</option>
+      <option value="clear">Clear only</option>
+    </select>
+  </div>
+  <div class="row"><label></label><span class="check"><input type="checkbox" id="showText"><label for="showText" style="width:auto;color:var(--text)">Show message text on key</label></span></div>
+  <p class="hint">Holding the key for more than half a second always clears without opening the dialog.</p>
+
+  <div class="actions">
+    <button class="primary" id="apply">Apply</button>
+    <span id="dirty" class="dirty" hidden>Unsaved changes</span>
+    <span style="flex:1"></span>
+    <span id="unread" class="hint"></span>
+    <button id="clear">Clear unread</button>
+  </div>
+  <p class="hint">Credentials are stored in your OpenDeck profile on this computer, in plain text.</p>
+
+<template id="tpl">
+  <div class="channel">
+    <div class="head"><strong class="title">New channel</strong><span class="status"></span></div>
+    <div class="row"><label>Server</label><input data-f="server" placeholder="https://ntfy.sh"></div>
+    <div class="row"><label>Topic</label><input data-f="topic" placeholder="my-topic (or paste the full URL)"></div>
+    <div class="row"><label>Login</label>
+      <select data-f="auth">
+        <option value="none">None (public topic)</option>
+        <option value="basic">Username and password</option>
+        <option value="token">Access token</option>
+      </select>
+    </div>
+    <div class="row basic"><label>Username</label><input data-f="username" autocomplete="off"></div>
+    <div class="row basic"><label>Password</label><input data-f="password" type="password" autocomplete="off"></div>
+    <div class="row token"><label>Token</label><input data-f="token" type="password" placeholder="tk_…" autocomplete="off"></div>
+    <div class="row"><label></label>
+      <button data-act="check">Test login</button>
+      <button data-act="publish">Send test message</button>
+      <button data-act="remove">Remove</button>
+      <span class="result"></span>
+    </div>
+  </div>
+</template>
+
+<script>
+let ws, uuid, settings = {}, draft = { channels: [] }, statuses = [];
+const $ = (id) => document.getElementById(id);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const defaults = (s) => ({ channels: [], press: "dialog", show_text: true, ...s });
+
+function send(event, payload) { ws && ws.readyState === 1 && ws.send(JSON.stringify({ event, context: uuid, payload })); }
+
+function markDirty() { $("dirty").hidden = JSON.stringify(draft) === JSON.stringify(settings); }
+
+function render() {
+  const list = $("channels");
+  list.innerHTML = "";
+  draft.channels.forEach((ch, i) => {
+    const el = $("tpl").content.firstElementChild.cloneNode(true);
+    el.querySelectorAll("[data-f]").forEach((input) => {
+      const f = input.dataset.f;
+      input.value = ch[f] || (f === "auth" ? "none" : "");
+      input.addEventListener("input", () => { ch[f] = input.value; update(el, ch, i); markDirty(); });
+    });
+    el.querySelector("[data-act=remove]").onclick = () => { draft.channels.splice(i, 1); render(); markDirty(); };
+    for (const act of ["check", "publish"]) {
+      el.querySelector(`[data-act=${act}]`).onclick = () => {
+        const r = el.querySelector(".result");
+        r.className = "result"; r.textContent = "…";
+        send("sendToPlugin", { type: act, index: i, channel: ch });
+      };
+    }
+    update(el, ch, i);
+    list.appendChild(el);
+  });
+  $("press").value = draft.press;
+  $("showText").checked = !!draft.show_text;
+}
+
+function update(el, ch, i) {
+  el.querySelectorAll(".basic").forEach((r) => (r.hidden = ch.auth !== "basic"));
+  el.querySelectorAll(".token").forEach((r) => (r.hidden = ch.auth !== "token"));
+  el.querySelector(".title").textContent = ch.topic || "New channel";
+  const st = el.querySelector(".status");
+  const applied = JSON.stringify(settings.channels?.[i]) === JSON.stringify(ch);
+  const s = applied ? statuses[i] : null;
+  st.className = "status " + (s ? s.status.state : "");
+  st.textContent = !s ? (applied ? "" : "not applied") :
+    s.status.state === "error" ? "✖ " + s.status.detail :
+    s.status.state === "connected" ? "● listening" : "… connecting";
+}
+
+function refreshStatuses() {
+  document.querySelectorAll("#channels .channel").forEach((el, i) => update(el, draft.channels[i], i));
+}
+
+$("add").onclick = () => { draft.channels.push({ server: "https://ntfy.sh", topic: "", auth: "none", username: "", password: "", token: "" }); render(); markDirty(); };
+$("press").onchange = (e) => { draft.press = e.target.value; markDirty(); };
+$("showText").onchange = (e) => { draft.show_text = e.target.checked; markDirty(); };
+$("apply").onclick = () => {
+  draft.channels = draft.channels.filter((c) => c.topic.trim());
+  settings = clone(draft);
+  send("setSettings", settings);
+  render(); markDirty();
+};
+$("clear").onclick = () => send("sendToPlugin", { type: "clear" });
+
+function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, actionInfo) {
+  uuid = inUUID;
+  const ai = typeof actionInfo === "string" ? JSON.parse(actionInfo) : actionInfo;
+  settings = defaults(ai?.payload?.settings || {});
+  draft = clone(settings);
+  render(); markDirty();
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  ws.onopen = () => ws.send(JSON.stringify({ event: registerEvent, uuid }));
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.event === "didReceiveSettings") {
+      settings = defaults(msg.payload.settings);
+      if ($("dirty").hidden) { draft = clone(settings); render(); }
+      markDirty();
+    } else if (msg.event === "sendToPropertyInspector") {
+      const p = msg.payload;
+      if (p.type === "status") {
+        statuses = p.channels || [];
+        refreshStatuses();
+        $("unread").textContent = p.unread ? `${p.unread} unread` : "";
+      } else if (p.type === "result") {
+        const el = document.querySelectorAll("#channels .channel")[p.index];
+        if (el) { const r = el.querySelector(".result"); r.className = "result " + (p.ok ? "ok" : "bad"); r.textContent = p.detail; }
+      }
+    }
+  };
+}
+</script>
+</body>
+</html>
